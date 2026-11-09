@@ -126,7 +126,8 @@
       "taxFree": "steuerfrei",
       "net": "Netto",
       "vat": "Vorsteuer",
-      "gross": "Brutto"
+      "gross": "Brutto",
+      "amountsHint": "Netto oder Brutto eingeben – der jeweils andere Betrag und die Vorsteuer werden aus dem Steuersatz berechnet."
     },
     "original": {
       "title": "Unverändertes Original",

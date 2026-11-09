@@ -38,6 +38,7 @@ import {
   type SupplierPaymentListItem,
 } from './belegeApi'
 import RecordSupplierPaymentDialog from './RecordSupplierPaymentDialog'
+import { recalcAmounts, type AmountDriver } from './amountCalc'
 
 const money = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' })
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 })
@@ -447,6 +448,14 @@ export default function BelegReviewPage() {
     setError(null)
   }
 
+  // Edits to an amount or the VAT rate keep net / VAT / gross consistent with the rate,
+  // so the backend's "net + VAT must equal gross to the cent" check cannot reject the save.
+  function updateAmount(key: keyof ReviewDraft, value: string, driver: AmountDriver) {
+    setDraft((current) => recalcAmounts(driver, { ...current, [key]: value }))
+    setMessage(null)
+    setError(null)
+  }
+
   async function saveReview() {
     setMessage(null)
     setError(null)
@@ -567,7 +576,7 @@ export default function BelegReviewPage() {
               </div>
 
               <ExtractedField label={t('review.fields.vatRate')} confidence={confidence.vatRatePercent}>
-                <Select value={draft.vatRatePercent} disabled={!reviewable} onChange={(event) => update('vatRatePercent', event.target.value)}>
+                <Select value={draft.vatRatePercent} disabled={!reviewable} onChange={(event) => updateAmount('vatRatePercent', event.target.value, 'rate')}>
                   {item.inboundDocumentId && <option value="">{t('review.fields.multiRateEinvoice')}</option>}
                   {!item.inboundDocumentId && <option value="" disabled>{t('review.fields.chooseVatRate')}</option>}
                   <option value="19">19 %</option><option value="7">7 %</option><option value="0">0 % · {t('review.fields.taxFree')}</option>
@@ -575,14 +584,15 @@ export default function BelegReviewPage() {
               </ExtractedField>
 
               <ExtractedField label={t('review.fields.net')} confidence={confidence.netAmount}>
-                <Input type="number" min="0" step="0.01" value={draft.netAmount} disabled={!reviewable} onChange={(event) => update('netAmount', event.target.value)} />
+                <Input type="number" min="0" step="0.01" value={draft.netAmount} disabled={!reviewable} onChange={(event) => updateAmount('netAmount', event.target.value, 'net')} />
               </ExtractedField>
               <ExtractedField label={t('review.fields.vat')} confidence={confidence.vatAmount}>
-                <Input type="number" min="0" step="0.01" value={draft.vatAmount} disabled={!reviewable} onChange={(event) => update('vatAmount', event.target.value)} />
+                <Input type="number" min="0" step="0.01" value={draft.vatAmount} disabled={!reviewable} onChange={(event) => updateAmount('vatAmount', event.target.value, 'vat')} />
               </ExtractedField>
               <ExtractedField label={t('review.fields.gross')} confidence={confidence.grossAmount}>
-                <Input type="number" min="0" step="0.01" value={draft.grossAmount} disabled={!reviewable} onChange={(event) => update('grossAmount', event.target.value)} />
+                <Input type="number" min="0" step="0.01" value={draft.grossAmount} disabled={!reviewable} onChange={(event) => updateAmount('grossAmount', event.target.value, 'gross')} />
               </ExtractedField>
+              <p className="text-xs text-muted-foreground sm:col-span-2">{t('review.fields.amountsHint')}</p>
             </CardContent>
           </Card>
 

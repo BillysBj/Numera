@@ -126,7 +126,8 @@
       "taxFree": "tax exempt",
       "net": "Net",
       "vat": "Input VAT",
-      "gross": "Gross"
+      "gross": "Gross",
+      "amountsHint": "Enter net or gross — the other amount and the input VAT are derived from the tax rate."
     },
     "original": {
       "title": "Unchanged original",
