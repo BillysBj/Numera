@@ -96,6 +96,8 @@ export interface ReceiptDetail extends ReceiptListItem {
   uploadedByUserId: string | null
   openAmount: number | null
   paymentStatus: ReceiptPaymentStatus | null
+  /** Informational foreign VAT rate (e.g. 24) for a non-deductible foreign receipt; null = domestic. */
+  foreignVatRatePercent: number | null
 }
 
 export interface RecordSupplierPaymentRequest {
@@ -129,6 +131,8 @@ export interface ReviewReceiptRequest {
   invoiceNumber: string | null
   invoiceDate: string | null
   expenseDate: string | null
+  /** Non-null marks a foreign (non-deductible) receipt; the German VAT fields must be 0. */
+  foreignVatRatePercent: number | null
 }
 
 export interface ReviewReceiptResponse {

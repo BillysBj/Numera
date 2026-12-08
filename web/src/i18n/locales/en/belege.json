@@ -96,6 +96,13 @@
     "fieldsTitle": "Extracted posting data",
     "fieldsHint": "Low or missing confidence is highlighted. Compare every field with the original.",
     "validation": "Complete the amounts and at least one date. A VAT rate is also required for regular receipts.",
+    "foreign": {
+      "toggle": "Foreign VAT (not deductible as input VAT)",
+      "hint": "The full invoice amount is booked as a business expense. The foreign VAT is not claimed as input VAT in the German VAT return. Reclaim it separately via the EU VAT refund procedure (BZSt) if worthwhile.",
+      "rate": "Foreign VAT rate (%)",
+      "gross": "Invoice amount (gross)",
+      "rateRequired": "Please enter the foreign VAT rate (greater than 0)."
+    },
     "saving": "Saving review …",
     "saveAndPreview": "Review & create posting proposal",
     "reviewed": "Review saved. The posting proposal is now current.",

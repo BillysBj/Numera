@@ -212,7 +212,8 @@ public static class ReceiptEndpoints
                 original?.ByteSize,
                 original?.ReceivedAt,
                 original?.UploadedByUserId,
-                receipt.CreatedAt));
+                receipt.CreatedAt,
+                receipt.ForeignVatRatePercent));
         });
 
         g.MapGet("/{id:guid}/original", async (Guid id, NumeraDbContext db, CancellationToken ct) =>
@@ -455,6 +456,7 @@ public static class ReceiptEndpoints
         receipt.NetAmount = request.NetAmount;
         receipt.VatAmount = request.VatAmount;
         receipt.GrossAmount = request.GrossAmount;
+        receipt.ForeignVatRatePercent = request.ForeignVatRatePercent;
         receipt.InvoiceNumber = NormalizeOptional(request.InvoiceNumber);
         receipt.InvoiceDate = request.InvoiceDate;
         receipt.ExpenseDate = request.ExpenseDate;
@@ -609,6 +611,22 @@ public static class ReceiptEndpoints
             errors["vatRatePercent"] = ["Ein Beleg ohne E-Rechnungs-Aufschl\u00fcsselung ben\u00f6tigt einen Umsatzsteuersatz."];
         }
 
+        // Foreign (non-deductible) VAT: the foreign rate is informational only. Such a receipt
+        // must carry NO German input VAT, so the full gross is booked as the expense and nothing
+        // reaches the USt-Voranmeldung. Guard that invariant server-side.
+        if (request.ForeignVatRatePercent is { } foreignRate)
+        {
+            if (foreignRate <= 0m || foreignRate >= 100m)
+            {
+                errors["foreignVatRatePercent"] = ["Der ausl\u00e4ndische Steuersatz muss zwischen 0 und 100 % liegen."];
+            }
+
+            if (request.VatAmount != 0m || request.VatRatePercent is not (null or 0m))
+            {
+                errors["foreignVat"] = ["Ein Auslandsbeleg darf keine deutsche Vorsteuer enthalten: Vorsteuer 0 und Steuersatz 0 %."];
+            }
+        }
+
         if (request.InvoiceDate is null && request.ExpenseDate is null)
         {
             errors["dates"] = ["Rechnungs- oder Aufwandsdatum ist erforderlich."];
@@ -760,6 +778,7 @@ public static class ReceiptEndpoints
         receipt.VatAmount,
         receipt.GrossAmount,
         receipt.VatRatePercent,
+        receipt.ForeignVatRatePercent,
         receipt.MatchedPartnerId,
         receipt.ExpenseAccountOverride,
         receipt.ReviewedByUserId,

@@ -142,6 +142,54 @@ public sealed class ReceiptBookingTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Foreign_vat_receipt_books_full_gross_as_expense_without_input_tax()
+    {
+        var tenant = await SetupTenantAsync();
+        var supplier = await SeedSupplierAsync(tenant);
+        // Greek receipt: 24% foreign VAT, gross 124. Booked as net=gross=124, German VAT 0.
+        var receiptId = await SeedReceiptAsync(
+            tenant, ReceiptStatus.Extracted, 0m, 124m, 0m, 124m);
+        AssertStatus(
+            await ReviewAsync(
+                tenant, receiptId, supplier.Id, Guid.CreateVersion7(), 0m, 124m, 0m, 124m, foreignRate: 24m),
+            StatusCodes.Status200OK);
+
+        AssertStatus(await ConfirmAsync(tenant, receiptId), StatusCodes.Status200OK);
+
+        await using var read = fixture.CreateAppContext(tenant);
+        var receipt = await read.Set<Receipt>().AsNoTracking().SingleAsync(candidate => candidate.Id == receiptId);
+        var entry = await read.Set<JournalEntry>()
+            .AsNoTracking()
+            .Include(candidate => candidate.Postings)
+            .SingleAsync(candidate =>
+                candidate.SourceType == LedgerSourceType.Expense
+                && candidate.SourceRef == receiptId.ToString());
+        var accounts = await LoadAccountNumbersAsync(read, entry.Postings);
+
+        Assert.Equal(24m, receipt.ForeignVatRatePercent);
+        // Full gross is the expense; NO German input-tax leg reaches the USt-Voranmeldung.
+        Assert.Equal(2, entry.Postings.Count);
+        AssertPosting(entry, accounts, "4980", PostingDirection.Debit, 124m);
+        AssertPosting(entry, accounts, "1600", PostingDirection.Credit, 124m);
+        Assert.DoesNotContain(accounts.Values, number => number is "1576" or "1571");
+    }
+
+    [Fact]
+    public async Task Foreign_vat_receipt_rejects_german_input_tax()
+    {
+        var tenant = await SetupTenantAsync();
+        var supplier = await SeedSupplierAsync(tenant);
+        var receiptId = await SeedReceiptAsync(
+            tenant, ReceiptStatus.Extracted, 19m, 100m, 19m, 119m);
+
+        // A foreign receipt must carry no German VAT; 19% + 19 VAT is rejected.
+        AssertStatus(
+            await ReviewAsync(
+                tenant, receiptId, supplier.Id, Guid.CreateVersion7(), 19m, 100m, 19m, 119m, foreignRate: 24m),
+            StatusCodes.Status422UnprocessableEntity);
+    }
+
+    [Fact]
     public async Task Tier_a_multi_rate_receipt_books_all_rates_in_one_journal_entry()
     {
         var tenant = await SetupTenantAsync();
@@ -353,7 +401,8 @@ public sealed class ReceiptBookingTests(PostgresFixture fixture)
         decimal? rate,
         decimal net,
         decimal vat,
-        decimal gross)
+        decimal gross,
+        decimal? foreignRate = null)
     {
         await using var db = fixture.CreateAppContext(tenant);
         return await ReceiptEndpoints.ReviewAsync(
@@ -367,7 +416,8 @@ public sealed class ReceiptBookingTests(PostgresFixture fixture)
                 gross,
                 "ER-2026-001",
                 BookingDate,
-                null),
+                null,
+                foreignRate),
             db,
             new NoOpAuditWriter(),
             new TestCurrentUser(reviewer),

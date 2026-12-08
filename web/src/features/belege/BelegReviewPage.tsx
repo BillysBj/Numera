@@ -51,6 +51,7 @@ interface ReviewDraft {
   netAmount: string
   vatAmount: string
   grossAmount: string
+  foreignVatRatePercent: string
   invoiceNumber: string
   invoiceDate: string
   expenseDate: string
@@ -64,6 +65,8 @@ function draftFromReceipt(receipt: ReceiptDetail): ReviewDraft {
     netAmount: receipt.netAmount == null ? '' : String(receipt.netAmount),
     vatAmount: receipt.vatAmount == null ? '' : String(receipt.vatAmount),
     grossAmount: receipt.grossAmount == null ? '' : String(receipt.grossAmount),
+    foreignVatRatePercent:
+      receipt.foreignVatRatePercent == null ? '' : String(receipt.foreignVatRatePercent),
     invoiceNumber: receipt.invoiceNumber ?? '',
     invoiceDate: receipt.invoiceDate ?? '',
     expenseDate: receipt.expenseDate ?? receipt.invoiceDate ?? '',
@@ -77,6 +80,7 @@ const EMPTY_DRAFT: ReviewDraft = {
   netAmount: '',
   vatAmount: '',
   grossAmount: '',
+  foreignVatRatePercent: '',
   invoiceNumber: '',
   invoiceDate: '',
   expenseDate: '',
@@ -419,11 +423,15 @@ export default function BelegReviewPage() {
     queryFn: () => listPartners({ role: 'supplier', pageSize: 100 }),
   })
   const [draft, setDraft] = useState<ReviewDraft>(EMPTY_DRAFT)
+  const [foreignMode, setForeignMode] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (receipt.data) setDraft(draftFromReceipt(receipt.data))
+    if (receipt.data) {
+      setDraft(draftFromReceipt(receipt.data))
+      setForeignMode(receipt.data.foreignVatRatePercent != null)
+    }
   }, [receipt.data])
 
   const dirty = useMemo(
@@ -456,6 +464,31 @@ export default function BelegReviewPage() {
     setError(null)
   }
 
+  // Foreign (non-deductible) VAT: the whole gross becomes the expense and the German VAT stays
+  // 0, so nothing reaches the USt-Voranmeldung. The foreign rate is stored for the record only.
+  function toggleForeign(on: boolean) {
+    setForeignMode(on)
+    setMessage(null)
+    setError(null)
+    setDraft((current) => {
+      if (!on) return { ...current, foreignVatRatePercent: '' }
+      const gross = current.grossAmount || current.netAmount
+      return { ...current, vatRatePercent: '0', vatAmount: '0', netAmount: gross, grossAmount: gross }
+    })
+  }
+
+  function updateForeignGross(value: string) {
+    setDraft((current) => ({
+      ...current,
+      grossAmount: value,
+      netAmount: value,
+      vatAmount: '0',
+      vatRatePercent: '0',
+    }))
+    setMessage(null)
+    setError(null)
+  }
+
   async function saveReview() {
     setMessage(null)
     setError(null)
@@ -466,6 +499,11 @@ export default function BelegReviewPage() {
       setError(t('review.validation'))
       return
     }
+    const foreignVatRatePercent = foreignMode ? Number(draft.foreignVatRatePercent) : null
+    if (foreignMode && !(Number.isFinite(foreignVatRatePercent) && (foreignVatRatePercent as number) > 0)) {
+      setError(t('review.foreign.rateRequired'))
+      return
+    }
     const body: ReviewReceiptRequest = {
       supplierPartnerId: draft.supplierPartnerId || null,
       expenseAccountOverride: draft.expenseAccountOverride || null,
@@ -473,6 +511,7 @@ export default function BelegReviewPage() {
       netAmount,
       vatAmount,
       grossAmount,
+      foreignVatRatePercent,
       invoiceNumber: draft.invoiceNumber.trim() || null,
       invoiceDate: draft.invoiceDate || null,
       expenseDate: draft.expenseDate || null,
@@ -575,24 +614,49 @@ export default function BelegReviewPage() {
                 </Select>
               </div>
 
-              <ExtractedField label={t('review.fields.vatRate')} confidence={confidence.vatRatePercent}>
-                <Select value={draft.vatRatePercent} disabled={!reviewable} onChange={(event) => updateAmount('vatRatePercent', event.target.value, 'rate')}>
-                  {item.inboundDocumentId && <option value="">{t('review.fields.multiRateEinvoice')}</option>}
-                  {!item.inboundDocumentId && <option value="" disabled>{t('review.fields.chooseVatRate')}</option>}
-                  <option value="19">19 %</option><option value="7">7 %</option><option value="0">0 % · {t('review.fields.taxFree')}</option>
-                </Select>
-              </ExtractedField>
+              {!item.inboundDocumentId && (
+                <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                  <input type="checkbox" checked={foreignMode} disabled={!reviewable} onChange={(event) => toggleForeign(event.target.checked)} />
+                  {t('review.foreign.toggle')}
+                </label>
+              )}
 
-              <ExtractedField label={t('review.fields.net')} confidence={confidence.netAmount}>
-                <Input type="number" min="0" step="0.01" value={draft.netAmount} disabled={!reviewable} onChange={(event) => updateAmount('netAmount', event.target.value, 'net')} />
-              </ExtractedField>
-              <ExtractedField label={t('review.fields.vat')} confidence={confidence.vatAmount}>
-                <Input type="number" min="0" step="0.01" value={draft.vatAmount} disabled={!reviewable} onChange={(event) => updateAmount('vatAmount', event.target.value, 'vat')} />
-              </ExtractedField>
-              <ExtractedField label={t('review.fields.gross')} confidence={confidence.grossAmount}>
-                <Input type="number" min="0" step="0.01" value={draft.grossAmount} disabled={!reviewable} onChange={(event) => updateAmount('grossAmount', event.target.value, 'gross')} />
-              </ExtractedField>
-              <p className="text-xs text-muted-foreground sm:col-span-2">{t('review.fields.amountsHint')}</p>
+              {foreignMode ? (
+                <>
+                  <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100 sm:col-span-2">
+                    {t('review.foreign.hint')}
+                  </p>
+                  <div className="rounded-lg border border-border p-3">
+                    <Label htmlFor="foreign-rate">{t('review.foreign.rate')}</Label>
+                    <Input id="foreign-rate" className="mt-2" type="number" min="0" max="99.99" step="0.01" value={draft.foreignVatRatePercent} disabled={!reviewable} onChange={(event) => update('foreignVatRatePercent', event.target.value)} />
+                  </div>
+                  <div className="rounded-lg border border-border p-3">
+                    <Label htmlFor="foreign-gross">{t('review.foreign.gross')}</Label>
+                    <Input id="foreign-gross" className="mt-2" type="number" min="0" step="0.01" value={draft.grossAmount} disabled={!reviewable} onChange={(event) => updateForeignGross(event.target.value)} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <ExtractedField label={t('review.fields.vatRate')} confidence={confidence.vatRatePercent}>
+                    <Select value={draft.vatRatePercent} disabled={!reviewable} onChange={(event) => updateAmount('vatRatePercent', event.target.value, 'rate')}>
+                      {item.inboundDocumentId && <option value="">{t('review.fields.multiRateEinvoice')}</option>}
+                      {!item.inboundDocumentId && <option value="" disabled>{t('review.fields.chooseVatRate')}</option>}
+                      <option value="19">19 %</option><option value="7">7 %</option><option value="0">0 % · {t('review.fields.taxFree')}</option>
+                    </Select>
+                  </ExtractedField>
+
+                  <ExtractedField label={t('review.fields.net')} confidence={confidence.netAmount}>
+                    <Input type="number" min="0" step="0.01" value={draft.netAmount} disabled={!reviewable} onChange={(event) => updateAmount('netAmount', event.target.value, 'net')} />
+                  </ExtractedField>
+                  <ExtractedField label={t('review.fields.vat')} confidence={confidence.vatAmount}>
+                    <Input type="number" min="0" step="0.01" value={draft.vatAmount} disabled={!reviewable} onChange={(event) => updateAmount('vatAmount', event.target.value, 'vat')} />
+                  </ExtractedField>
+                  <ExtractedField label={t('review.fields.gross')} confidence={confidence.grossAmount}>
+                    <Input type="number" min="0" step="0.01" value={draft.grossAmount} disabled={!reviewable} onChange={(event) => updateAmount('grossAmount', event.target.value, 'gross')} />
+                  </ExtractedField>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">{t('review.fields.amountsHint')}</p>
+                </>
+              )}
             </CardContent>
           </Card>
 

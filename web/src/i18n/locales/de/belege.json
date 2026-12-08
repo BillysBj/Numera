@@ -96,6 +96,13 @@
     "fieldsTitle": "Ausgelesene Buchungsdaten",
     "fieldsHint": "Niedrige oder fehlende Konfidenz ist hervorgehoben. Vergleiche jedes Feld mit dem Original.",
     "validation": "Fülle die Beträge und mindestens ein Datum aus. Für normale Belege ist außerdem ein Steuersatz erforderlich.",
+    "foreign": {
+      "toggle": "Ausländische USt (nicht als Vorsteuer abziehbar)",
+      "hint": "Der volle Rechnungsbetrag wird als Betriebsausgabe gebucht. Die ausländische USt wird nicht als Vorsteuer in die USt-Voranmeldung übernommen. Bei Bedarf separat über das Vorsteuer-Vergütungsverfahren (BZSt) erstatten lassen.",
+      "rate": "Ausländischer Steuersatz (%)",
+      "gross": "Rechnungsbetrag (brutto)",
+      "rateRequired": "Bitte den ausländischen Steuersatz angeben (größer als 0)."
+    },
     "saving": "Prüfung wird gespeichert …",
     "saveAndPreview": "Prüfen & Buchungsvorschlag erstellen",
     "reviewed": "Prüfung gespeichert. Der Buchungsvorschlag ist jetzt aktuell.",
