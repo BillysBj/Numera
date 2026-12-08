@@ -17,7 +17,7 @@ namespace Numera.Platform.Db.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -1409,6 +1409,11 @@ namespace Numera.Platform.Db.Migrations
                     b.Property<string>("FieldConfidence")
                         .HasColumnType("jsonb")
                         .HasColumnName("field_confidence");
+
+                    b.Property<decimal?>("ForeignVatRatePercent")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)")
+                        .HasColumnName("foreign_vat_rate_percent");
 
                     b.Property<decimal?>("GrossAmount")
                         .HasPrecision(19, 4)

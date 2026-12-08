@@ -85,6 +85,15 @@ public sealed class Receipt : ITenantEntity
     [Precision(19, 4)]
     public decimal? VatRatePercent { get; set; }
 
+    /// <summary>
+    /// Informational foreign VAT rate (e.g. 24 for a Greek receipt) when the receipt carries
+    /// non-deductible foreign VAT. It is never German input VAT: such a receipt is booked with
+    /// the full gross as the expense and <see cref="VatRatePercent"/> = 0, so nothing flows into
+    /// the German USt-Voranmeldung. Null for ordinary domestic receipts.
+    /// </summary>
+    [Precision(19, 4)]
+    public decimal? ForeignVatRatePercent { get; set; }
+
     /// <summary>ISO 4217 currency code.</summary>
     public string? Currency { get; set; }
 

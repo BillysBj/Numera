@@ -15,7 +15,8 @@ public static class ReceiptContracts
         decimal GrossAmount,
         string? InvoiceNumber,
         DateOnly? InvoiceDate,
-        DateOnly? ExpenseDate);
+        DateOnly? ExpenseDate,
+        decimal? ForeignVatRatePercent = null);
 
     /// <summary>The resulting review stamp.</summary>
     public sealed record ReviewReceiptResponse(
@@ -116,5 +117,6 @@ public static class ReceiptContracts
         long? ByteSize,
         DateTimeOffset? ReceivedAt,
         Guid? UploadedByUserId,
-        DateTimeOffset CreatedAt);
+        DateTimeOffset CreatedAt,
+        decimal? ForeignVatRatePercent = null);
 }
